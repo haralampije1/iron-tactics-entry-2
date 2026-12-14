@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Iron Tactics</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1117; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #ui-root { position: fixed; inset: 0; pointer-events: none; }
+  #ui-root > * { pointer-events: auto; }
+  .btn { background: #161b22; border: 1px solid #30363d; color: #e6edf3; padding: 8px 16px; border-radius: 6px; cursor: pointer; font: 13px system-ui; transition: background 0.1s, border-color 0.1s; }
+  .btn:hover { background: #21262d; border-color: #58a6ff; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn.primary { background: #238636; border-color: #2ea04f; }
+  .btn.primary:hover { background: #2ea04f; }
+  .btn.danger { background: #da3633; border-color: #f85149; }
+  .btn.danger:hover { background: #f85149; }
+  .panel { background: rgba(13, 17, 23, 0.95); border: 1px solid #30363d; border-radius: 8px; padding: 16px; color: #e6edf3; font: 13px system-ui; }
+  .panel h3 { margin: 0 0 12px; font-size: 14px; color: #58a6ff; }
+  .stat-row { display: flex; justify-content: space-between; margin: 6px 0; font-size: 12px; }
+  .stat-label { color: #8b949e; }
+  .stat-value { color: #e6edf3; font-weight: 600; }
+  .hp-bar { height: 6px; background: #21262d; border-radius: 3px; overflow: hidden; margin-top: 4px; }
+  .hp-bar-fill { height: 100%; background: #238636; transition: width 0.2s; }
+  .hp-bar-fill.low { background: #da3633; }
+  .hp-bar-fill.mid { background: #d29922; }
+  .ap-display { display: flex; gap: 4px; margin-top: 8px; }
+  .ap-pip { width: 16px; height: 16px; border-radius: 3px; background: #21262d; border: 1px solid #30363d; }
+  .ap-pip.active { background: #58a6ff; border-color: #58a6ff; }
+  .ap-pip.spent { background: #21262d; border-color: #30363d; opacity: 0.4; }
+  .log-entry { font-size: 11px; margin: 2px 0; color: #8b949e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .log-entry.player { color: #58a6ff; }
+  .log-entry.enemy { color: #f85149; }
+  .log-entry.system { color: #a371f7; }
+  .log-entry.combat { color: #d29922; }
+  .turn-indicator { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .turn-badge { padding: 4px 10px; border-radius: 4px; font-weight: 600; font-size: 12px; }
+  .turn-badge.player { background: #1f6feb; color: #fff; }
+  .turn-badge.enemy { background: #da3633; color: #fff; }
+  .unit-card { background: #161b22; border: 1px solid #30363d; border-radius: 6px; padding: 8px; margin: 4px 0; cursor: pointer; transition: border-color 0.1s; }
+  .unit-card:hover { border-color: #58a6ff; }
+  .unit-card.selected { border-color: #58a6ff; box-shadow: 0 0 0 1px #58a6ff; }
+  .unit-card.dead { opacity: 0.4; }
+  .unit-name { font-weight: 600; font-size: 12px; }
+  .unit-class { font-size: 11px; color: #8b949e; }
+  .ability-btn { width: 100%; text-align: left; background: transparent; border: 1px solid #30363d; color: #e6edf3; padding: 6px 8px; border-radius: 4px; margin: 2px 0; font: 12px system-ui; cursor: pointer; }
+  .ability-btn:hover:not(:disabled) { background: #21262d; border-color: #58a6ff; }
+  .ability-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .ability-btn.selected { background: #1f6feb; border-color: #1f6feb; }
+  .target-highlight { position: absolute; pointer-events: none; border: 2px solid #58a6ff; border-radius: 4px; animation: pulse 1s infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+  .enemy-target { border-color: #f85149 !important; }
+  .menu-screen { position: fixed; inset: 0; background: #0d1117; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 100; }
+  .menu-screen h1 { font-size: 48px; margin: 0 0 8px; background: linear-gradient(90deg, #58a6ff, #a371f7); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .menu-screen p { color: #8b949e; margin: 0 0 32px; }
+  .menu-btn { min-width: 200px; padding: 14px 24px; font-size: 16px; margin: 8px; }
+  .victory-screen { position: fixed; inset: 0; background: rgba(13, 17, 23, 0.95); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 100; display: none; }
+  .victory-screen h1 { font-size: 48px; margin: 0 0 16px; }
+  .victory-screen.victory h1 { color: #3fb950; }
+  .victory-screen.defeat h1 { color: #f85149; }
+  .victory-screen p { color: #8b949e; margin: 8px 0; }
+  .tooltip { position: fixed; background: #161b22; border: 1px solid #30363d; border-radius: 6px; padding: 12px; color: #e6edf3; font: 12px system-ui; pointer-events: none; z-index: 50; max-width: 280px; display: none; }
+  .tooltip-title { font-weight: 600; margin-bottom: 8px; color: #58a6ff; }
+  .tooltip-stats { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 11px; }
+  .tooltip-stat-label { color: #8b949e; }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Iron Tactics - Turn-based tactics game"></canvas>
+<div id="ui-root"></div>
+<div id="menu-screen" class="menu-screen">
+  <h1>IRON TACTICS</h1>
+  <p>Turn-based tactical combat</p>
+  <button class="btn menu-btn primary" id="btn-new-game">New Campaign</button>
+  <button class="btn menu-btn" id="btn-skirmish">Skirmish</button>
+  <button class="btn menu-btn" id="btn-settings">Settings</button>
+</div>
+<div id="victory-screen" class="victory-screen">
+  <h1></h1>
+  <p id="victory-details"></p>
+  <button class="btn btn-primary" id="btn-victory-continue">Continue</button>
+</div>
+<div id="tooltip" class="tooltip"></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
